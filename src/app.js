@@ -20,7 +20,6 @@ const catalog = {
   ]
 };
 
-// Hover 3D dönüşü ve orijinal CSS uyumu için gerekli stil enjeksiyonu
 const flipStyle = document.createElement('style');
 flipStyle.textContent = `
   .garment { perspective: 1200px; }
@@ -57,7 +56,7 @@ flipStyle.textContent = `
 `;
 document.head.appendChild(flipStyle);
 
-const \$ = selector => document.querySelector(selector);
+const $ = selector => document.querySelector(selector);
 const rack = $('#rack'), holder = $('#rack-items');
 const mobile = matchMedia('(max-width:700px)'), reduced = matchMedia('(prefers-reduced-motion:reduce)');
 let states = [], active = -1, selected = 0, pending = -1, intentTimer, ready = false, raf = 0, lastTime = 0, drag = null, railOffset = 0, railVelocity = 0, suppressClickUntil = 0;
@@ -70,11 +69,11 @@ function buildWhatsAppUrl(item) {
 function updateInfo(index) {
   selected = index;
   const item = catalog.items[index];
-  \$('#selected-index').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(states.length).padStart(2, '0');
-  \$('#selected-name').textContent = item.name;
-  \$('#selected-type').textContent = [item.type, item.color].filter(Boolean).join(' · ');
-  \$('#previous').disabled = !ready || index === 0;
-  \$('#next').disabled = !ready || index === states.length - 1;
+  $('#selected-index').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(states.length).padStart(2, '0');
+  $('#selected-name').textContent = item.name;
+  $('#selected-type').textContent = [item.type, item.color].filter(Boolean).join(' · ');
+  $('#previous').disabled = !ready || index === 0;
+  $('#next').disabled = !ready || index === states.length - 1;
 }
 
 function activate(index) {
@@ -166,7 +165,7 @@ function layout() {
     s.displayWidth = displayWidth;
     s.button.style.setProperty('--garment-width', displayWidth + 'px');
   });
-  \$('#interaction-hint').textContent = mobile.matches
+  $('#interaction-hint').textContent = mobile.matches
     ? 'Kaydırarak gezinin · İncelemek için dokunun'
     : 'Üzerine gelerek çevirin · Detaylar için tıklayın';
   cancelIntent();
@@ -193,7 +192,7 @@ function hitAt(x) {
 }
 
 rack.addEventListener('pointermove', event => {
-  if (!ready || $('#product-dialog').open \vert{}\vert{} $('#about-dialog').open) return;
+  if (!ready || $('#product-dialog').open || $('#about-dialog').open) return;
   if (drag && event.pointerId === drag.id) {
     const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
     if (!drag.horizontal && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 1.2) {
@@ -252,7 +251,7 @@ rack.addEventListener('pointercancel', event => {
 });
 
 rack.addEventListener('click', event => {
-  if (!ready || performance.now() < suppressClickUntil) return;
+  if (!ready || performance.now()<suppressClickUntil) return;
   const button = event.target.closest('.garment');
   if (!button) return;
   const index = Number(button.dataset.index);
@@ -272,4 +271,134 @@ function browse(index) {
     activate(-1);
     if (reduced.matches) railOffset = 0;
     updateInfo(index);
-    wake
+    wake();
+  } else {
+    activate(index);
+  }
+}
+
+$('#previous').addEventListener('click', () => browse(selected - 1));
+$('#next').addEventListener('click', () => browse(selected + 1));
+$('#inspect').addEventListener('click', () => openProduct(selected));
+
+function detailSide(back) {
+  const item = catalog.items[selected];
+  $('#detail-image').src = back && item.back ? item.back : item.front;
+  $('#detail-image').alt = item.name + ' — ' + (back ? 'Arka Yüz' : 'Ön Yüz');
+  $('#view-front').setAttribute('aria-pressed', String(!back));
+  $('#view-back').setAttribute('aria-pressed', String(back));
+}
+
+function openProduct(index) {
+  if (!ready) return;
+  cancelIntent();
+  activate(index);
+  const item = catalog.items[index];
+  $('#product-title').textContent = item.name;
+  $('#product-type').textContent = item.type || '';
+  $('#product-description').textContent = item.description || '';
+  $('#product-color').textContent = item.color || '—';
+  $('#product-preview').textContent = item.previewLabel || 'Özel Baskı';
+  $('#view-back').hidden = !item.back;
+  $('#view-back').disabled = !item.back;
+  const link = $('#product-link');
+  link.href = buildWhatsAppUrl(item);
+  link.hidden = false;
+  detailSide(false);
+  $('#product-dialog').showModal();
+}
+
+$('#view-front').addEventListener('click', () => detailSide(false));
+$('#view-back').addEventListener('click', () => detailSide(true));
+document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
+$('#about-open').addEventListener('click', () => { cancelIntent(); $('#about-dialog').showModal(); });
+document.querySelectorAll('dialog').forEach(dialog => {
+  dialog.addEventListener('close', () => { if (!mobile.matches) activate(-1); });
+  dialog.addEventListener('click', event => {
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
+});
+
+addEventListener('resize', layout);
+mobile.addEventListener('change', layout);
+reduced.addEventListener('change', () => activate(active));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelIntent(); stop(); } else wake(); });
+
+async function boot() {
+  try {
+    $('#site-title').firstChild.textContent = catalog.title;
+    $('#load-counter').textContent = `0 / ${catalog.items.length}`;
+
+    for (const [i, item] of catalog.items.entries()) {
+      const button = document.createElement('button');
+      button.className = 'garment';
+      button.dataset.index = String(i);
+      button.setAttribute('aria-label', 'İncele: ' + item.name);
+      button.disabled = true;
+
+      const wire = document.createElement('span');
+      wire.className = 'wire';
+      wire.setAttribute('aria-hidden', 'true');
+
+      const flipInner = document.createElement('span');
+      flipInner.className = 'flip-inner';
+
+      const frontImg = document.createElement('img');
+      frontImg.className = 'flip-front';
+      frontImg.src = item.front;
+      frontImg.alt = item.name + ' ön görünüm';
+
+      const backImg = document.createElement('img');
+      backImg.className = 'flip-back';
+      backImg.src = item.back || item.front;
+      backImg.alt = item.name + ' arka görünüm';
+
+      flipInner.append(frontImg, backImg);
+      button.append(wire, flipInner);
+      holder.append(button);
+
+      const state = {button, position: 0, velocity: 0, displayWidth: 370, spread: 0, targetSpread: 0};
+      button.addEventListener('focus', () => { if (button.matches(':focus-visible')) browse(i); });
+      button.addEventListener('keydown', event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          const next = Math.max(0, Math.min(states.length - 1, i + (event.key === 'ArrowRight' ? 1 : -1)));
+          states[next].button.focus();
+          browse(next);
+        }
+      });
+      states.push(state);
+    }
+
+    layout();
+    let loaded = 0;
+    await Promise.all(states.map(async (s, i) => {
+      const item = catalog.items[i];
+      await Promise.all([item.front, item.back].filter(Boolean).map(src => new Promise(resolve => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = src;
+      })));
+      s.button.classList.add('ready');
+      $('#load-counter').textContent = `${++loaded} / ${states.length}`;
+    }));
+
+    ready = true;
+    states.forEach(s => s.button.disabled = false);
+    rack.setAttribute('aria-busy', 'false');
+    $('#load-state').hidden = true;
+    $('#inspect').disabled = false;
+    updateInfo(selected);
+    layout();
+    document.documentElement.dataset.ready = 'true';
+  } catch (error) {
+    $('#load-text').textContent = 'Önizlemeler yüklenemedi';
+    $('#load-counter').textContent = 'Dosya yollarını kontrol edin';
+    rack.setAttribute('aria-busy', 'false');
+    console.error(error);
+  }
+}
+
+boot();
