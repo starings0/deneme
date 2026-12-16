@@ -22,36 +22,42 @@ const catalog = {
 
 const flipStyle = document.createElement('style');
 flipStyle.textContent = `
-  .garment { perspective: 1200px; }
+  .garment {
+    perspective: 1200px !important;
+    width: var(--garment-width, 370px) !important;
+    min-height: 400px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
   .garment .flip-inner {
-    position: relative;
-    display: block;
-    width: 100%;
-    height: auto;
-    transform-style: preserve-3d;
-    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    height: 390px !important;
+    margin-top: 26px !important;
+    transform-style: preserve-3d !important;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
   .garment.active .flip-inner,
   .garment:hover .flip-inner,
   .garment:focus-visible .flip-inner {
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) !important;
   }
-  .garment .flip-front {
-    display: block;
-    width: 100%;
-    height: auto;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
+  .garment .flip-front,
+  .garment .flip-back {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    clip-path: none !important;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
   }
   .garment .flip-back {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) !important;
   }
 `;
 document.head.appendChild(flipStyle);
@@ -185,7 +191,7 @@ function layout() {
 function hitAt(x) {
   let nearest = -1, best = Infinity;
   states.forEach((s, i) => {
-    const d = Math.abs(x - s.position), half = i === active ? s.displayWidth * .43 : 120;
+    const d = Math.abs(x - s.position), half = i === active ? s.displayWidth * .43 : 160;
     if (d <= half && d < best) { nearest = i; best = d; }
   });
   return nearest;
@@ -251,7 +257,7 @@ rack.addEventListener('pointercancel', event => {
 });
 
 rack.addEventListener('click', event => {
-  if (!ready || performance.now()<suppressClickUntil) return;
+  if (!ready || performance.now() < suppressClickUntil) return;
   const button = event.target.closest('.garment');
   if (!button) return;
   const index = Number(button.dataset.index);
